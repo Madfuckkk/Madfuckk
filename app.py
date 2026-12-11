@@ -43,8 +43,8 @@ def zigzag(highs, lows, threshold=0.04):
     return points
 
 def get_wave_labels():
-    """标准的8浪标签，不包含起点"""
-    return ["浪1", "浪2", "浪3", "浪4", "浪5", "浪A", "浪B", "浪C"]
+    """完整的9个标签：起点 + 5浪 + 3浪调整"""
+    return ["起点", "浪1", "浪2", "浪3", "浪4", "浪5", "浪A", "浪B", "浪C"]
 
 HTML_TEMPLATE = """
 <!DOCTYPE html>
@@ -62,7 +62,6 @@ HTML_TEMPLATE = """
         button { padding: 10px 15px; font-size: 16px; background: #007aff; color: white; border: none; border-radius: 0 8px 8px 0; font-weight: bold; }
         .card { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 15px; }
         #kline-chart { width: 100%; height: 450px; }
-        .tag { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; margin: 2px; background: #e8f5e9; color: #2e7d32; font-weight: bold; }
         table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
         th, td { padding: 6px; border-bottom: 1px solid #eee; }
     </style>
@@ -96,14 +95,16 @@ HTML_TEMPLATE = """
                     
                     if(idx < waveData.length) {
                         waveData[idx] = price;
-                        // 只要有标签就显示出来
                         if (label !== "") {
-                            // 1-5浪用红色，A-C浪用绿色
-                            var isAdjust = label.includes('A') || label.includes('B') || label.includes('C');
+                            // 颜色分配：起点(蓝色)，1-5浪(红色)，A-C(绿色)
+                            var color = '#d32f2f';
+                            if (label === '起点') color = '#007aff';
+                            else if (label.includes('A') || label.includes('B') || label.includes('C')) color = '#14b143';
+                            
                             markPointData.push({
                                 coord: [idx, price],
                                 value: label,
-                                itemStyle: { color: isAdjust ? '#14b143' : '#d32f2f' },
+                                itemStyle: { color: color },
                                 label: { color: '#fff', fontWeight: 'bold', fontSize: 11 }
                             });
                         }
@@ -187,25 +188,20 @@ def home():
         lows = df['最低'].values
         pivots = zigzag(highs, lows, threshold=0.04) 
 
-        wave_labels = get_wave_labels() # ["浪1" ... "浪C"]
+        wave_labels = get_wave_labels() # ["起点", "浪1", ..., "浪C"]
         
         wave_points = []
-        # 找出最近的 9 个拐点（第1个作为起点，后面8个标浪）
-        # 如果总拐点数少于 9 个，就有多少个标多少个
         num_points = len(pivots)
         
         if num_points > 0:
-            # 起点索引
+            # 取最近的 9 个拐点，第一个作为起点
             start_idx = max(0, num_points - 9) 
             
             for i, p in enumerate(pivots):
                 if p[0] < len(df):
                     label = ""
-                    # 如果进入了最后 9 个点的范围
                     if i >= start_idx:
-                        label_index = i - start_idx - 1 # 第1个点是起点，不减1就是浪1
-                        # 也就是 i=start_idx 时，label_index = -1 (起点，不标)
-                        # i=start_idx+1 时，label_index = 0 (浪1)
+                        label_index = i - start_idx 
                         if 0 <= label_index < len(wave_labels):
                             label = wave_labels[label_index]
                     
@@ -237,7 +233,7 @@ def home():
         <div class="card">
             <div id="kline-chart"></div>
             <p style="font-size:12px; color:#888; text-align:center; margin-bottom:0;">
-                🔵 虚线为斐波那契 &nbsp;|&nbsp; 🔴 1-5浪 &nbsp;|&nbsp; 🟢 A-C浪
+                🔵 虚线为斐波那契 &nbsp;|&nbsp; 🔵 起点 &nbsp;|&nbsp; 🔴 1-5浪 &nbsp;|&nbsp; 🟢 A-C浪
             </p>
         </div>
         <div class="card">
