@@ -81,7 +81,7 @@ HTML_TEMPLATE = """
             var myChart = echarts.init(chartDom);
             var option;
             var chartData = {chart_json};
-            
+            
             // 构造波浪连线的数据，无转折点的地方用 null 填充
             var waveData = new Array(chartData.dates.length).fill(null);
             if (chartData.wavePoints) {{
@@ -132,7 +132,7 @@ def home():
     period = request.args.get('period', 'day')
     try:
         time.sleep(1.5)  # 🛡️ 防封保护：每次请求前主动等待1.5秒
-        
+        
         if period == '120':
             # 使用东方财富获取120分钟线（相对稳定）
             df = ak.stock_zh_a_hist_min_em(symbol=code, period="120", adjust="qfq")
@@ -162,15 +162,15 @@ def home():
         # 数浪识别
         highs = df['最高'].values
         lows = df['最低'].values
-        pivots = zigzag(highs, lows, threshold=0.04) 
-        
+        pivots = zigzag(highs, lows, threshold=0.04) 
+        
         # 提取坐标用于画实线
         wave_points = []
         for p in pivots:
             idx = p[0]
             if idx < len(df):
                 wave_points.append([idx, p[1]])
-        
+        
         # 准备图表数据
         dates = df['日期'].tolist()
         k_data = df[['开盘', '收盘', '最低', '最高']].values.tolist()
@@ -189,7 +189,7 @@ def home():
         </div>
         """
         return HTML_TEMPLATE.format(code=code, period=period, content=content, chart_json=chart_json)
-        
+        
     except Exception as e:
         error_msg = f"<div class='card'><h3>分析失败</h3><p>错误信息：{e}</p><p style='font-size:12px;color:#666;'>请稍等片刻再试。</p></div>"
         return HTML_TEMPLATE.format(code=code, period=period, content=error_msg, chart_json="null")
