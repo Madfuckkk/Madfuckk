@@ -15,7 +15,7 @@ def format_symbol(code):
     return code
 
 def zigzag(highs, lows, threshold=0.04):
-    """ZigZag摆动点识别"""
+    """ZigZag摆动点识别，threshold为灵敏度"""
     points = []
     last_pivot = None
     trend = 0
@@ -43,7 +43,6 @@ def zigzag(highs, lows, threshold=0.04):
     return points
 
 def get_wave_labels():
-    """完整的9个标签：起点 + 5浪 + 3浪调整"""
     return ["起点", "浪1", "浪2", "浪3", "浪4", "浪5", "浪A", "浪B", "浪C"]
 
 HTML_TEMPLATE = """
@@ -56,10 +55,11 @@ HTML_TEMPLATE = """
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
     <style>
         body { font-family: -apple-system, sans-serif; padding: 15px; background: #f5f5f7; margin: 0; }
-        .search-box { display: flex; margin-bottom: 15px; }
-        input { flex: 1; padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px 0 0 8px; outline: none; }
-        select { padding: 10px; font-size: 15px; border: 1px solid #ccc; border-left: none; outline: none; background: #fff; }
-        button { padding: 10px 15px; font-size: 16px; background: #007aff; color: white; border: none; border-radius: 0 8px 8px 0; font-weight: bold; }
+        .search-box { display: flex; margin-bottom: 10px; flex-wrap: wrap; gap: 5px; }
+        .input-group { display: flex; flex: 1; min-width: 150px; }
+        input { flex: 1; padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px 0 0 8px; outline: none; width: 100%; }
+        select { padding: 10px; font-size: 14px; border: 1px solid #ccc; border-left: none; outline: none; background: #fff; }
+        button { padding: 10px 15px; font-size: 16px; background: #007aff; color: white; border: none; border-radius: 0 8px 8px 0; font-weight: bold; cursor: pointer; }
         .card { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 15px; }
         #kline-chart { width: 100%; height: 450px; }
         table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
@@ -68,14 +68,27 @@ HTML_TEMPLATE = """
 </head>
 <body>
     <h2 style="margin-top:0;">📈 波浪分析 Pro</h2>
-    <form method="GET" class="search-box">
-        <input type="text" name="code" placeholder="如 000001" value="__CODE__">
-        <select name="period">
-            <option value="day" __SEL_DAY__>日线</option>
-            <option value="120" __SEL_120__>120分钟</option>
-        </select>
-        <button type="submit">分析</button>
+    
+    <form method="GET">
+        <div class="search-box">
+            <div class="input-group">
+                <input type="text" name="code" placeholder="股票代码" value="__CODE__">
+                <button type="submit">分析</button>
+            </div>
+        </div>
+        <div class="search-box">
+            <select name="period" style="flex:1; border:1px solid #ccc; border-radius:8px;">
+                <option value="day" __SEL_DAY__>日线</option>
+                <option value="120" __SEL_120__>120分钟</option>
+            </select>
+            <select name="zigzag" style="flex:1; border:1px solid #ccc; border-radius:8px;">
+                <option value="0.02" __SEL_Z2__>ZigZag 2% (抓小浪)</option>
+                <option value="0.04" __SEL_Z4__>ZigZag 4% (标准)</option>
+                <option value="0.08" __SEL_Z8__>ZigZag 8% (抓大浪)</option>
+            </select>
+        </div>
     </form>
+
     __CONTENT__
 
     <script>
@@ -96,7 +109,6 @@ HTML_TEMPLATE = """
                     if(idx < waveData.length) {
                         waveData[idx] = price;
                         if (label !== "") {
-                            // 颜色分配：起点(蓝色)，1-5浪(红色)，A-C(绿色)
                             var color = '#d32f2f';
                             if (label === '起点') color = '#007aff';
                             else if (label.includes('A') || label.includes('B') || label.includes('C')) color = '#14b143';
@@ -117,14 +129,7 @@ HTML_TEMPLATE = """
                     var val = chartData.fibLevels[key];
                     markLineData.push({
                         yAxis: val,
-                        label: { 
-                            formatter: key + ': {c}', 
-                            position: 'end', 
-                            color: '#007aff', 
-                            fontWeight: 'bold',
-                            backgroundColor: '#fff',
-                            padding: [2, 4]
-                        },
+                        label: { formatter: key + ': {c}', position: 'end', color: '#007aff', fontWeight: 'bold', backgroundColor: '#fff', padding: [2, 4] },
                         lineStyle: { color: '#007aff', type: 'dashed', width: 1 }
                     });
                 }
@@ -136,13 +141,9 @@ HTML_TEMPLATE = """
                 xAxis: { type: 'category', data: chartData.dates, scale: true, boundaryGap: false },
                 yAxis: { scale: true, splitArea: { show: true } },
                 series: [
+                    { name: 'K线', type: 'candlestick', data: chartData.values, itemStyle: { color: '#ef232a', color0: '#14b143', borderColor: '#ef232a', borderColor0: '#14b143' } },
                     {
-                        name: 'K线', type: 'candlestick', data: chartData.values,
-                        itemStyle: { color: '#ef232a', color0: '#14b143', borderColor: '#ef232a', borderColor0: '#14b143' }
-                    },
-                    {
-                        name: '波浪连线', type: 'line', data: waveData,
-                        connectNulls: true, smooth: true,
+                        name: '波浪连线', type: 'line', data: waveData, connectNulls: true, smooth: true,
                         lineStyle: { width: 2, color: '#ff9800' }, itemStyle: { color: '#ff9800' },
                         markPoint: { symbol: 'circle', symbolSize: 24, data: markPointData },
                         markLine: { symbol: 'none', data: markLineData }
@@ -161,6 +162,9 @@ HTML_TEMPLATE = """
 def home():
     code = request.args.get('code', '000001')
     period = request.args.get('period', 'day')
+    # 接收前端传来的 ZigZag 灵敏度参数，默认 4%
+    zz_param = request.args.get('zigzag', '0.04')
+    zz_threshold = float(zz_param)
     
     try:
         time.sleep(1.5)
@@ -186,17 +190,17 @@ def home():
 
         highs = df['最高'].values
         lows = df['最低'].values
-        pivots = zigzag(highs, lows, threshold=0.04) 
-
-        wave_labels = get_wave_labels() # ["起点", "浪1", ..., "浪C"]
         
+        # 结合前端传来的阈值，计算 ZigZag 拐点
+        pivots = zigzag(highs, lows, threshold=zz_threshold) 
+
+        wave_labels = get_wave_labels()
         wave_points = []
         num_points = len(pivots)
         
+        # 从 ZigZag 找出的拐点里，取最近 9 个来数浪
         if num_points > 0:
-            # 取最近的 9 个拐点，第一个作为起点
             start_idx = max(0, num_points - 9) 
-            
             for i, p in enumerate(pivots):
                 if p[0] < len(df):
                     label = ""
@@ -204,10 +208,8 @@ def home():
                         label_index = i - start_idx 
                         if 0 <= label_index < len(wave_labels):
                             label = wave_labels[label_index]
-                    
                     wave_points.append([p[0], p[1], label])
 
-        # 斐波那契黄金分割
         recent_df = df.tail(60)
         high_price = recent_df['最高'].max()
         low_price = recent_df['最低'].min()
@@ -222,18 +224,13 @@ def home():
         dates = df['日期'].tolist()
         k_data = df[['开盘', '收盘', '最低', '最高']].astype(float).values.tolist()
         
-        chart_json = json.dumps({
-            "dates": dates, 
-            "values": k_data, 
-            "wavePoints": wave_points,
-            "fibLevels": fib_levels
-        })
+        chart_json = json.dumps({"dates": dates, "values": k_data, "wavePoints": wave_points, "fibLevels": fib_levels})
 
         content = f"""
         <div class="card">
             <div id="kline-chart"></div>
             <p style="font-size:12px; color:#888; text-align:center; margin-bottom:0;">
-                🔵 虚线为斐波那契 &nbsp;|&nbsp; 🔵 起点 &nbsp;|&nbsp; 🔴 1-5浪 &nbsp;|&nbsp; 🟢 A-C浪
+                🔵 起点 &nbsp;|&nbsp; 🔴 1-5浪 &nbsp;|&nbsp; 🟢 A-C浪 &nbsp;|&nbsp; 🟠 ZigZag连线
             </p>
         </div>
         <div class="card">
@@ -244,6 +241,12 @@ def home():
         
         html = HTML_TEMPLATE.replace("__CODE__", code).replace("__CONTENT__", content).replace("__CHART_JSON__", chart_json)
         html = html.replace("__SEL_DAY__", "selected" if period=='day' else "").replace("__SEL_120__", "selected" if period=='120' else "")
+        
+        # 控制 ZigZag 下拉菜单的选择状态
+        html = html.replace("__SEL_Z2__", "selected" if zz_param=='0.02' else "")
+        html = html.replace("__SEL_Z4__", "selected" if zz_param=='0.04' else "")
+        html = html.replace("__SEL_Z8__", "selected" if zz_param=='0.08' else "")
+        
         return html
 
     except Exception as e:
