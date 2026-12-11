@@ -1,4 +1,5 @@
 flask
 akshare
 pandas
+numpy
 gunicorn
