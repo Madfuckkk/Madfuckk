@@ -79,11 +79,11 @@ HTML_TEMPLATE = """
             var myChart = echarts.init(chartDom);
             var chartData = __CHART_JSON__;
             var waveData = new Array(chartData.dates.length).fill(null);
-            
+            
             if (chartData.wavePoints) {
                 for (var i = 0; i < chartData.wavePoints.length; i++) {
-                    var idx = chartData.wavePoints[i][0]; 
-                    var price = chartData.wavePoints[i][1]; 
+                    var idx = chartData.wavePoints[i][0]; 
+                    var price = chartData.wavePoints[i][1]; 
                     if(idx < waveData.length) waveData[idx] = price;
                 }
             }
@@ -117,10 +117,10 @@ HTML_TEMPLATE = """
 def home():
     code = request.args.get('code', '000001')
     period = request.args.get('period', 'day')
-    
+    
     try:
         time.sleep(1.5)
-        
+        
         if period == '120':
             df = ak.stock_zh_a_hist_min_em(symbol=code, period="120", adjust="qfq")
             df = df.rename(columns={'时间': '日期', '开盘': '开盘', '收盘': '收盘', '最高': '最高', '最低': '最低'})
@@ -136,7 +136,7 @@ def home():
 
         df['日期'] = pd.to_datetime(df['日期'])
         df['日期'] = df['日期'].dt.strftime('%m-%d %H:%M' if period=='120' else '%Y-%m-%d')
-        
+        
         # 彻底清除空值，防止画图报错
         for col in ['开盘', '收盘', '最高', '最低']:
             df[col] = pd.to_numeric(df[col], errors='coerce')
@@ -144,12 +144,12 @@ def home():
 
         highs = df['最高'].values
         lows = df['最低'].values
-        pivots = zigzag(highs, lows, threshold=0.04) 
-        
+        pivots = zigzag(highs, lows, threshold=0.04) 
+        
         wave_points = [[p[0], p[1]] for p in pivots if p[0] < len(df)]
         dates = df['日期'].tolist()
         k_data = df[['开盘', '收盘', '最低', '最高']].astype(float).values.tolist()
-        
+        
         chart_json = json.dumps({"dates": dates, "values": k_data, "wavePoints": wave_points})
 
         content = f"""
@@ -164,7 +164,7 @@ def home():
             {df.tail(5)[['日期', '开盘', '收盘', '最高', '最低']].to_html(index=False)}
         </div>
         """
-        
+        
         html = HTML_TEMPLATE.replace("__CODE__", code).replace("__CONTENT__", content).replace("__CHART_JSON__", chart_json)
         html = html.replace("__SEL_DAY__", "selected" if period=='day' else "").replace("__SEL_120__", "selected" if period=='120' else "")
         return html
