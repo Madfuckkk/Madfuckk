@@ -11,5 +11,9 @@ def hello():
     except Exception as e:
         return f"数据获取失败，接口可能在维护。错误：{e}"
 
+import os
+
 if __name__ == '__main__':
-    app.run()
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host='0.0.0.0', port=port)
+    
