@@ -42,21 +42,9 @@ def zigzag(highs, lows, threshold=0.04):
         points.append(last_pivot)
     return points
 
-def check_elliott_rules(pivots):
-    """仅保留最基础的形态识别，完全解除浪3长短、浪4重叠等硬性限制"""
-    if len(pivots) < 5: return None
-    
-    # 取最近 5 个拐点
-    p = pivots[-5:]
-    
-    # 只要方向是交替的（高-低-高-低-高 或者 低-高-低-高-低），就赋予浪型标签
-    if p[0][2] == 'low': 
-        # 上升驱动浪：起点(0) -> 浪1(高) -> 浪2(低) -> 浪3(高) -> 浪4(低) -> 浪5(高)
-        return ["起点", "浪1", "浪2", "浪3", "浪4"]
-    elif p[0][2] == 'high':
-        # 下降驱动浪
-        return ["起点", "浪1", "浪2", "浪3", "浪4"]
-    return None
+def get_wave_labels():
+    """标准的8浪标签，不包含起点"""
+    return ["浪1", "浪2", "浪3", "浪4", "浪5", "浪A", "浪B", "浪C"]
 
 HTML_TEMPLATE = """
 <!DOCTYPE html>
@@ -105,15 +93,18 @@ HTML_TEMPLATE = """
                     var idx = chartData.wavePoints[i][0]; 
                     var price = chartData.wavePoints[i][1]; 
                     var label = chartData.wavePoints[i][2]; 
+                    
                     if(idx < waveData.length) {
                         waveData[idx] = price;
-                        // 打上红色的波浪标签
-                        if (i >= chartData.wavePoints.length - 6) {
+                        // 只要有标签就显示出来
+                        if (label !== "") {
+                            // 1-5浪用红色，A-C浪用绿色
+                            var isAdjust = label.includes('A') || label.includes('B') || label.includes('C');
                             markPointData.push({
                                 coord: [idx, price],
                                 value: label,
-                                itemStyle: { color: label.includes('浪') ? '#d32f2f' : '#ff9800' },
-                                label: { color: '#fff', fontWeight: 'bold', fontSize: 12 }
+                                itemStyle: { color: isAdjust ? '#14b143' : '#d32f2f' },
+                                label: { color: '#fff', fontWeight: 'bold', fontSize: 11 }
                             });
                         }
                     }
@@ -196,17 +187,29 @@ def home():
         lows = df['最低'].values
         pivots = zigzag(highs, lows, threshold=0.04) 
 
-        wave_labels = check_elliott_rules(pivots)
+        wave_labels = get_wave_labels() # ["浪1" ... "浪C"]
         
         wave_points = []
-        for i, p in enumerate(pivots):
-            if p[0] < len(df):
-                label = str(i + 1) # 默认显示纯数字序号
-                # 如果满足条件，最近5个点打上波浪标签
-                if wave_labels and i >= len(pivots) - 5:
-                    idx_in_labels = i - (len(pivots) - 5)
-                    label = wave_labels[idx_in_labels]
-                wave_points.append([p[0], p[1], label])
+        # 找出最近的 9 个拐点（第1个作为起点，后面8个标浪）
+        # 如果总拐点数少于 9 个，就有多少个标多少个
+        num_points = len(pivots)
+        
+        if num_points > 0:
+            # 起点索引
+            start_idx = max(0, num_points - 9) 
+            
+            for i, p in enumerate(pivots):
+                if p[0] < len(df):
+                    label = ""
+                    # 如果进入了最后 9 个点的范围
+                    if i >= start_idx:
+                        label_index = i - start_idx - 1 # 第1个点是起点，不减1就是浪1
+                        # 也就是 i=start_idx 时，label_index = -1 (起点，不标)
+                        # i=start_idx+1 时，label_index = 0 (浪1)
+                        if 0 <= label_index < len(wave_labels):
+                            label = wave_labels[label_index]
+                    
+                    wave_points.append([p[0], p[1], label])
 
         # 斐波那契黄金分割
         recent_df = df.tail(60)
@@ -230,14 +233,11 @@ def home():
             "fibLevels": fib_levels
         })
 
-        # 状态提示语
-        rule_status = "<span class='tag'>✅ 实战波浪标注 (解除限制)</span>" if wave_labels else "<span class='tag' style='background:#fff3e0; color:#e65100;'>⚠️ 波段拐点不足</span>"
-
         content = f"""
         <div class="card">
             <div id="kline-chart"></div>
             <p style="font-size:12px; color:#888; text-align:center; margin-bottom:0;">
-                🔵 虚线为斐波那契支撑 &nbsp;|&nbsp; {rule_status}
+                🔵 虚线为斐波那契 &nbsp;|&nbsp; 🔴 1-5浪 &nbsp;|&nbsp; 🟢 A-C浪
             </p>
         </div>
         <div class="card">
